@@ -1,0 +1,13 @@
+{
+  "name": "novelai",
+  "version": "1.0.0",
+  "description": "NovelAI - AI novel writing app",
+  "main": "index.html",
+  "scripts": {
+    "dev": "vercel dev",
+    "build": "echo 'Static site - no build needed'",
+    "start": "vercel dev"
+  },
+  "keywords": ["novel", "ai", "writing", "pwa"],
+  "license": "MIT"
+}
