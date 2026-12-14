@@ -596,9 +596,7 @@ Write the full chapter now. Aim for approximately the target word count. Write i
       }
       bindModeSwitch() {
         const m = document.getElementById('model-mode');
-        const sm = document.getElementById('settings-mode');
-        m.addEventListener('change', (e) => { this.ai.setMode(e.target.value); this.populateModelSelect(); this.updateModeBadge(); });
-        sm.addEventListener('change', (e) => { this.ai.setMode(e.target.value); document.getElementById('model-mode').value = e.target.value; this.populateModelSelect(); this.updateModeBadge(); });
+        if (m) m.addEventListener('change', (e) => { this.ai.setMode(e.target.value); this.populateModelSelect(); this.updateModeBadge(); });
       }
       bindModelSelect() {
         document.getElementById('model-select').addEventListener('change', (e) => { this.ai.model = e.target.value; this.updateModeBadge(); });
