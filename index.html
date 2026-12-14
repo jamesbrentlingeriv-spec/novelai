@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0f172a">
+  <title>NovelAI</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.91/pdfmake.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.1.91/vfs_fonts.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --accent: #38bdf8;
+      --uncensored: #f472b6;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; line-height: 1.6; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 1rem; min-height: 100vh; display: flex; flex-direction: column; }
+    .app-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid #334155; }
+    .app-header h1 { font-size: 1.5rem; font-weight: 700; background: linear-gradient(90deg, var(--accent), var(--uncensored)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .mode-badge { font-size: 0.75rem; padding: 0.25rem 0.75rem; border-radius: 20px; background: rgba(56,189,248,0.15); color: var(--accent); border: 1px solid rgba(56,189,248,0.3); }
+    .mode-badge.uncensored { background: rgba(244,114,182,0.15); color: var(--uncensored); border-color: rgba(244,114,182,0.3); }
+    .card { background: var(--card); border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; border: 1px solid #334155; }
+    .card h2, .card h3 { margin-bottom: 1rem; font-size: 1.125rem; color: var(--accent); }
+    label { display: block; font-size: 0.875rem; color: var(--muted); margin-bottom: 0.375rem; margin-top: 0.75rem; }
+    label:first-of-type { margin-top: 0; }
+    input, select, textarea { width: 100%; background: #0f172a; border: 1px solid #334155; color: var(--text); padding: 0.75rem; border-radius: 8px; font-size: 1rem; font-family: inherit; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+    textarea { min-height: 120px; resize: vertical; }
+    .btn { display: inline-flex; align-items: center; justify-content: center; width: 100%; padding: 0.875rem 1.5rem; border: none; border-radius: 8px; font-size: 1rem; font-weight: 600; cursor: pointer; margin-top: 1rem; transition: all 0.2s; }
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+    .btn-primary { background: var(--accent); color: #000; }
+    .btn-primary:hover:not(:disabled) { background: #7dd3fc; }
+    .btn-secondary { background: var(--muted); color: var(--bg); }
+    .btn-secondary:hover:not(:disabled) { opacity: 0.9; }
+    .btn-sm { padding: 0.5rem 1rem; font-size: 0.875rem; width: auto; margin-right: 0.5rem; }
+    .word-count { display: flex; justify-content: space-between; font-size: 0.875rem; color: var(--muted); margin-bottom: 0.75rem; }
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 1rem; }
+    .flex-col { display: flex; flex-direction: column; gap: 1rem; }
+    .nav-tabs { display: flex; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid #334155; padding-bottom: 0.5rem; }
+    .nav-tab { padding: 0.5rem 1rem; background: transparent; border: none; color: var(--muted); cursor: pointer; border-radius: 6px; }
+    .nav-tab.active { color: var(--accent); background: rgba(56,189,248,0.1); }
+    .novel-item { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 1rem; margin-bottom: 0.75rem; cursor: pointer; }
+    .novel-item:hover { border-color: var(--accent); }
+    .novel-title { font-weight: 600; color: var(--accent); }
+    .novel-meta { font-size: 0.875rem; color: var(--muted); margin-top: 0.25rem; }
+    .novel-progress { margin-bottom: 1rem; }
+    .progress-label { font-size: 0.875rem; color: var(--muted); margin-bottom: 0.375rem; }
+    .progress-bar { background: #334155; height: 8px; border-radius: 4px; overflow: hidden; margin-bottom: 0.25rem; }
+    .progress-fill { background: linear-gradient(90deg, var(--accent), var(--uncensored)); height: 100%; width: 0%; transition: width 0.3s ease; }
+    .progress-bar.small { height: 6px; }
+    .progress-text { font-size: 0.75rem; color: var(--muted); }
+    .chapter-progress { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+    .outline-item { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 1rem; margin-bottom: 0.75rem; }
+    .outline-item h4 { color: var(--accent); margin-bottom: 0.5rem; }
+    .outline-item p { font-size: 0.9rem; color: #cbd5e1; margin-bottom: 0.5rem; }
+    .chapter-target { font-size: 0.75rem; color: var(--muted); }
+    .chapter-card { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 1.25rem; margin-bottom: 1rem; }
+    .chapter-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.5rem; }
+    .chapter-title { font-size: 1.125rem; font-weight: 600; color: var(--accent); }
+    .chapter-meta { font-size: 0.75rem; color: var(--muted); }
+    .chapter-content { background: #020617; border: 1px solid #1e293b; border-radius: 6px; padding: 1rem; min-height: 300px; white-space: pre-wrap; font-size: 1rem; line-height: 1.8; overflow-y: auto; max-height: 600px; }
+    .chapter-actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; flex-wrap: wrap; }
+    .chapter-editor { margin-top: 0.75rem; padding: 1rem; background: #0f172a; border: 1px solid #334155; border-radius: 8px; }
+    .chapter-editor textarea { font-family: inherit; font-size: 0.95rem; }
+    .hidden { display: none !important; }
+    @media (min-width: 768px) {
+      .container { padding: 2rem; }
+      .grid-2 { grid-template-columns: 1fr 1fr; }
+      .app-header h1 { font-size: 1.75rem; }
+    }
+    @media (max-width: 640px) {
+      .chapter-actions { flex-direction: column; }
+      .chapter-actions .btn-sm { width: 100%; margin-right: 0; margin-bottom: 0.5rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="app-header">
+      <h1>NovelAI</h1>
+      <div class="mode-badge" id="mode-badge">Standard</div>
+    </header>
+
+    <nav class="nav-tabs">
+      <button class="nav-tab active" onclick="app.showSection('home')">My Novels</button>
+      <button class="nav-tab" onclick="app.showSection('create')">Create Novel</button>
+    </nav>
+
+    <section id="section-home">
+      <div class="card">
+        <h2>Your Novels</h2>
+        <div id="novels-list"></div>
+      </div>
+    </section>
+
+    <section id="section-create" class="hidden">
+      <div class="card">
+        <h2>Create Your Novel</h2>
+        <label>Novel Title</label>
+        <input type="text" id="novel-title" placeholder="Untitled Novel">
+        <label>AI Provider</label>
+        <select id="provider">
+          <option value="openrouter">OpenRouter (Cloud)</option>
+          <option value="lmstudio">LM Studio (Local)</option>
+        </select>
+        <label>Model Mode</label>
+        <select id="model-mode">
+          <option value="auto">Auto (detect from model)</option>
+          <option value="standard">Standard Models</option>
+          <option value="uncensored">Uncensored Models</option>
+        </select>
+        <label>Model</label>
+        <select id="model-select"></select>
+        <label>OpenRouter API Key</label>
+        <input type="password" id="api-key" placeholder="sk-or-...">
+        <label>Book Cover (optional)</label>
+        <input type="file" id="cover-upload" accept="image/*">
+        <img id="cover-preview" src="" style="display:none; margin-top:0.5rem; max-width:150px; border-radius:8px; border:1px solid #334155;">
+        <label>Genre</label>
+        <select id="genre">
+          <option>Science Fiction</option>
+          <option>Fantasy</option>
+          <option>Romance</option>
+          <option>Mystery</option>
+          <option>Thriller</option>
+          <option>Literary Fiction</option>
+          <option>Horror</option>
+        </select>
+        <label>Tone</label>
+        <select id="tone">
+          <option>Dark and gritty</option>
+          <option>Light and hopeful</option>
+          <option>Mysterious</option>
+          <option>Romantic</option>
+          <option>Humorous</option>
+        </select>
+        <label>Premise / Idea</label>
+        <textarea id="premise" placeholder="What is your novel about?"></textarea>
+        <label>Target Word Count (Novel)</label>
+        <input type="number" id="target-words" value="80000" min="10000">
+        <label>Target Words Per Chapter</label>
+        <input type="number" id="words-per-chapter" value="3000" min="500">
+        <button class="btn btn-primary" id="create-novel">Create Novel</button>
+      </div>
+    </section>
+
+    <section id="section-writer" class="hidden">
+      <div id="setup-view">
+        <div class="card">
+          <h2>Novel Setup</h2>
+          <p id="setup-summary"></p>
+          <div style="display:flex; gap:0.5rem; margin-top:1rem;">
+            <button class="btn btn-secondary" onclick="app.generateOutline()">Generate Outline</button>
+            <button class="btn btn-primary" onclick="app.writeAllChapters()">Write Full Novel</button>
+          </div>
+        </div>
+      </div>
+      <div id="writer-view" class="hidden">
+        <div class="grid-2">
+          <div class="flex-col">
+            <div class="card">
+              <h2>Outline</h2>
+              <div class="word-count">
+                <span id="outline-progress">0 chapters</span>
+                <span id="outline-mode">Mode: Standard</span>
+              </div>
+              <button class="btn btn-secondary" id="gen-outline">Generate Outline</button>
+              <div id="outline-list"></div>
+            </div>
+          </div>
+          <div class="flex-col">
+            <div class="card">
+              <h2>Chapters</h2>
+              <div style="margin-bottom:0.75rem;">
+                <button class="btn btn-primary" id="write-all">Write Full Novel</button>
+                <span id="write-status" style="margin-left:0.5rem; font-size:0.875rem; color:var(--muted);"></span>
+              </div>
+              <div id="chapters-view"></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Export</h2>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+            <button class="btn btn-primary" id="export-epub">Export EPUB</button>
+            <button class="btn btn-primary" id="export-pdf">Export PDF (Print Ready)</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="card">
+      <h3>AI Settings</h3>
+      <div class="grid-2">
+        <div>
+          <label>Provider</label>
+          <select id="settings-provider">
+            <option value="openrouter">OpenRouter</option>
+            <option value="lmstudio">LM Studio (Local)</option>
+          </select>
+        </div>
+        <div>
+          <label>Mode</label>
+          <select id="settings-mode">
+            <option value="auto">Auto</option>
+            <option value="standard">Standard</option>
+            <option value="uncensored">Uncensored</option>
+          </select>
+        </div>
+      </div>
+      <label>Model</label>
+      <input type="text" id="settings-model" placeholder="e.g. meta-llama/llama-3.1-8b-instruct:free">
+      <label>API Key</label>
+      <input type="password" id="settings-api-key" placeholder="sk-or-...">
+      <button class="btn btn-primary" id="save-settings">Save Settings</button>
+      <p style="font-size:0.8rem; color:var(--muted); margin-top:0.5rem;">
+        Everything saves to this browser. Export EPUB/PDF to back up your work.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    class AIClient {
+      constructor() {
+        this.provider = 'openrouter';
+        this.apiKey = '';
+        this.mode = 'auto';
+        this.model = '';
+        this.openRouterUrl = 'https://openrouter.ai/api/v1/chat/completions';
+        this.lmStudioUrl = 'http://localhost:1234/v1/chat/completions';
+        this.modelCatalog = {
+          standard: [
+            { id: 'meta-llama/llama-3.1-8b-instruct:free', name: 'Llama 3.1 8B (Standard)', provider: 'openrouter' },
+            { id: 'anthropic/claude-3-haiku', name: 'Claude 3 Haiku (Standard)', provider: 'openrouter' },
+            { id: 'openai/gpt-4o-mini', name: 'GPT-4o Mini (Standard)', provider: 'openrouter' },
+            { id: 'google/gemini-2.0-flash-exp:free', name: 'Gemini 2.0 Flash (Standard)', provider: 'openrouter' }
+          ],
+          uncensored: [
+            { id: 'meta-llama/llama-3.1-8b-instruct:free', name: 'Llama 3.1 8B (Uncensored)', provider: 'openrouter' },
+            { id: 'mistralai/mistral-nemo', name: 'Mistral Nemo (Uncensored)', provider: 'openrouter' },
+            { id: 'gryphe/mythomax-l2-13b', name: 'MythoMax L2 13b (Uncensored)', provider: 'openrouter' },
+            { id: 'openrouter/auto', name: 'OpenRouter Auto (Uncensored)', provider: 'openrouter' }
+          ]
+        };
+        this.defaults = {
+          standard: { temperature: 0.7, maxTokens: 4000 },
+          uncensored: { temperature: 0.85, maxTokens: 6000 }
+        };
+      }
+      setProvider(provider, apiKey = '', model = '') {
+        this.provider = provider;
+        this.apiKey = apiKey;
+        if (model) this.model = model;
+      }
+      setMode(mode) {
+        this.mode = mode;
+        if (!this.model) {
+          const models = this.modelCatalog[mode] || this.modelCatalog.standard;
+          this.model = models[0].id;
+        }
+      }
+      getModelsForMode(mode) { return this.modelCatalog[mode] || []; }
+      resolveMode() {
+        if (this.mode !== 'auto') return this.mode;
+        const k = ['mythomax', 'nemo', 'uncensored', 'wizard', 'dolphin'];
+        const lower = (this.model || '').toLowerCase();
+        return k.some(x => lower.includes(x)) ? 'uncensored' : 'standard';
+      }
+      _getSystemHint(mode) {
+        if (mode === 'uncensored') {
+          return `You are an uncensored creative writing assistant. Write fiction without unnecessary restrictions. Explore mature themes, complex characters, and realistic dialogue when the story calls for it. Prioritize artistic expression and narrative authenticity.`;
+        }
+        return `You are a creative writing assistant. Write compelling fiction with well-developed characters and engaging prose. Follow standard safety guidelines while telling a complete, immersive story.`;
+      }
+      async generate(messages, options = {}) {
+        const mode = this.resolveMode();
+        const d = this.defaults[mode];
+        const { temperature = d.temperature, maxTokens = d.maxTokens } = options;
+        if (this.provider === 'lmstudio') return this._callLMStudio(messages, temperature, maxTokens, mode);
+        return this._callOpenRouter(messages, temperature, maxTokens, mode);
+      }
+      async streamGenerate(messages, options = {}, onToken) {
+        const mode = this.resolveMode();
+        const d = this.defaults[mode];
+        const { temperature = d.temperature, maxTokens = d.maxTokens } = options;
+        const hasSystem = messages.some(m => m.role === 'system');
+        if (!hasSystem) messages = [{ role: 'system', content: this._getSystemHint(mode) }, ...messages];
+        const body = { model: this.model, messages, temperature, max_tokens: maxTokens, stream: true };
+        const url = this.provider === 'lmstudio' ? this.lmStudioUrl : this.openRouterUrl;
+        const headers = this.provider === 'lmstudio'
+          ? { 'Content-Type': 'application/json' }
+          : { 'Content-Type': 'application/json', 'Authorization': `Bearer ${this.apiKey}`, 'HTTP-Referer': window.location.origin, 'X-Title': 'NovelAI' };
+        const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+        if (!res.ok) throw new Error(`Stream error: ${res.status}`);
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '', full = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              const data = line.slice(6);
+              if (data === '[DONE]') continue;
+              try {
+                const p = JSON.parse(data);
+                const t = p.choices[0]?.delta?.content || '';
+                if (t) { full += t; if (onToken) onToken(t, full); }
+              } catch {}
+            }
+          }
+        }
+        return full;
+      }
+      async _callOpenRouter(messages, temperature, maxTokens, mode) {
+        const hasSystem = messages.some(m => m.role === 'system');
+        if (!hasSystem) messages = [{ role: 'system', content: this._getSystemHint(mode) }, ...messages];
+        const res = await fetch(this.openRouterUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${this.apiKey}`, 'HTTP-Referer': window.location.origin, 'X-Title': 'NovelAI' },
+          body: JSON.stringify({ model: this.model, messages, temperature, max_tokens: maxTokens })
+        });
+        if (!res.ok) throw new Error(`OpenRouter error: ${res.status}`);
+        const d = await res.json();
+        return d.choices[0].message.content;
+      }
+      async _callLMStudio(messages, temperature, maxTokens, mode) {
+        const hasSystem = messages.some(m => m.role === 'system');
+        if (!hasSystem) messages = [{ role: 'system', content: this._getSystemHint(mode) }, ...messages];
+        const res = await fetch(this.lmStudioUrl, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: this.model || 'local-model', messages, temperature, max_tokens: maxTokens, stream: false })
+        });
+        if (!res.ok) throw new Error(`LM Studio error: ${res.status}`);
+        const d = await res.json();
+        return d.choices[0].message.content;
+      }
+    }
+
+    class Storage {
+      constructor() { this.db = null; }
+      init() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open('NovelAI', 1);
+          req.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains('novels')) {
+              const s = db.createObjectStore('novels', { keyPath: 'id', autoIncrement: true });
+              s.createIndex('updatedAt', 'updatedAt', { unique: false });
+            }
+            if (!db.objectStoreNames.contains('chapters')) {
+              const s = db.createObjectStore('chapters', { keyPath: 'id', autoIncrement: true });
+              s.createIndex('novelId', 'novelId', { unique: false });
+            }
+          };
+          req.onsuccess = () => { this.db = req.result; resolve(); };
+          req.onerror = () => reject(req.error);
+        });
+      }
+      async saveNovel(novel) {
+        const tx = this.db.transaction('novels', 'readwrite');
+        const store = tx.objectStore('novels');
+        novel.updatedAt = Date.now();
+        if (novel.id === undefined) {
+          const id = await store.add(novel);
+          novel.id = id;
+        } else {
+          await store.put(novel);
+        }
+        await tx.complete;
+        return novel;
+      }
+      async getNovels() {
+        const tx = this.db.transaction('novels', 'readonly');
+        const all = await tx.objectStore('novels').getAll();
+        return all.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      }
+      async getNovel(id) {
+        const tx = this.db.transaction('novels', 'readonly');
+        return tx.objectStore('novels').get(id);
+      }
+      async deleteNovel(id) {
+        const tx = this.db.transaction(['novels', 'chapters'], 'readwrite');
+        tx.objectStore('novels').delete(id);
+        const ch = tx.objectStore('chapters');
+        const idx = ch.index('novelId');
+        const ids = await idx.getAllKeys(IDBKeyRange.only(id));
+        ids.forEach(i => ch.delete(i));
+        await tx.complete;
+      }
+      async saveChapter(novelId, chapterIndex, chapter) {
+        const tx = this.db.transaction('chapters', 'readwrite');
+        const store = tx.objectStore('chapters');
+        chapter.novelId = novelId;
+        chapter.chapterIndex = chapterIndex;
+        chapter.updatedAt = Date.now();
+        await store.put(chapter);
+        await tx.complete;
+      }
+      async getChapters(novelId) {
+        const tx = this.db.transaction('chapters', 'readonly');
+        const store = tx.objectStore('chapters');
+        const idx = store.index('novelId');
+        const all = await idx.getAll(IDBKeyRange.only(novelId));
+        return all.sort((a, b) => a.chapterIndex - b.chapterIndex);
+      }
+    }
+
+    class NovelWriter {
+      constructor(ai, storage) {
+        this.ai = ai;
+        this.storage = storage;
+      }
+      countWords(text) {
+        return text.trim().split(/\s+/).filter(Boolean).length;
+      }
+      async generateOutline(genre, tone, premise, targetWords, mode) {
+        const m = mode || this.ai.resolveMode();
+        const hint = m === 'uncensored'
+          ? 'You may include mature themes, complex relationships, and realistic adult content appropriate to the genre.'
+          : 'Keep content appropriate for a general audience while maintaining emotional depth.';
+        const system = `You are an expert novelist. Create a detailed chapter-by-chapter outline.
+Genre: ${genre}
+Tone: ${tone}
+Target total word count: ${targetWords}
+${hint}
+Return a JSON array of chapters. Each chapter needs: title, summary, target_word_count.`;
+        const res = await this.ai.generate([
+          { role: 'system', content: system },
+          { role: 'user', content: 'Generate the novel outline now.' }
+        ]);
+        const match = res.match(/\[[\s\S]*\]/);
+        return match ? JSON.parse(match[0]) : [];
+      }
+      async generateChapter(chapter, prevChapters, novelContext, mode, onToken) {
+        const m = mode || this.ai.resolveMode();
+        const prev = prevChapters.slice(-3).map((c, i) => `Chapter ${i + 1}: ${c.title}\n${c.content.slice(-1500)}`).join('\n\n');
+        const instr = m === 'uncensored'
+          ? 'Write without unnecessary creative restrictions. Include mature themes, realistic dialogue, and complex adult situations when the story demands them. Prioritize narrative authenticity.'
+          : 'Write compelling fiction appropriate for a general audience. Focus on emotional depth, character development, and engaging prose.';
+        const system = `You are writing a novel. Continue the story.
+Novel context: ${novelContext}
+Current chapter: ${chapter.title}
+Chapter summary: ${chapter.summary}
+Target word count: ${chapter.target_word_count}
+Mode: ${m}
+
+${instr}
+
+Previous chapters (context only):
+${prev}
+
+Write the full chapter now. Aim for approximately the target word count. Write in a compelling, literary style.`;
+        const content = await this.ai.streamGenerate([
+          { role: 'system', content: system },
+          { role: 'user', content: `Write Chapter: ${chapter.title}` }
+        ], { maxTokens: 10000 }, onToken);
+        return { ...chapter, content, wordCount: this.countWords(content), mode: m, updatedAt: Date.now() };
+      }
+      async writeNovel(novel, mode, onChapterComplete) {
+        const chapters = [];
+        for (let i = 0; i < novel.outline.length; i++) {
+          const ch = novel.outline[i];
+          const prev = chapters.slice(-3);
+          const written = await this.generateChapter(ch, prev, novel.premise, mode);
+          chapters.push(written);
+          await this.storage.saveChapter(novel.id, i, written);
+          if (onChapterComplete) onChapterComplete(written, i + 1, novel.outline.length);
+        }
+        return chapters;
+      }
+    }
+
+    class EPUBExporter {
+      async export(novel, chapters, coverUrl) {
+        const JSZip = window.JSZip;
+        const zip = new JSZip();
+        zip.file('mimetype', 'application/epub+zip', { compression: 'STORE' });
+        zip.file('META-INF/container.xml', `<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
+</container>`);
+        if (coverUrl) {
+          const res = await fetch(coverUrl);
+          const blob = await res.blob();
+          zip.file('OEBPS/cover.jpg', blob);
+        }
+        zip.file('OEBPS/styles.css', `
+          @page { margin: 1in; }
+          body { font-family: serif; line-height: 1.6; font-size: 11pt; color: #1a1a1a; }
+          h1 { font-size: 24pt; text-align: center; margin: 2em 0; }
+          h2 { font-size: 18pt; margin: 2em 0 1em; page-break-after: avoid; }
+          p { text-align: justify; margin: 0 0 1em; }
+          .cover { text-align: center; page-break-after: always; }
+          .chapter { page-break-before: always; }
+        `);
+        const files = chapters.map((c, i) => {
+          const fn = `chapter-${i + 1}.xhtml`;
+          zip.file(`OEBPS/${fn}`, `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head><title>${c.title}</title><link rel="stylesheet" type="text/css" href="styles.css"/></head>
+<body><div class="chapter"><h2>${c.title}</h2>${c.content.split('\n\n').map(p => `<p>${p}</p>`).join('')}</div></body></html>`);
+          return fn;
+        });
+        const manifest = files.map((f, i) => `<item id="ch${i + 1}" href="${f}" media-type="application/xhtml+xml"/>`).join('');
+        const spine = files.map((_, i) => `<itemref idref="ch${i + 1}"/>`).join('');
+        const coverItem = coverUrl ? `<item id="cover" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/>` : '';
+        const coverRef = coverUrl ? `<itemref idref="cover"/>` : '';
+        zip.file('OEBPS/content.opf', `<?xml version="1.0" encoding="UTF-8"?>
+<package version="3.0" xmlns="http://www.idpf.org/2007/opf" unique-identifier="bookid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>${novel.title || 'Untitled'}</dc:title><dc:creator>NovelAI Author</dc:creator><dc:language>en</dc:language>
+    <dc:identifier id="bookid">urn:uuid:${novel.id}</dc:identifier>
+    <meta property="dcterms:modified">${new Date().toISOString()}</meta>
+  </metadata>
+  <manifest><item id="nav" href="toc.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="styles.css" media-type="text/css"/>${coverItem}${manifest}</manifest>
+  <spine>${coverRef}${spine}</spine>
+</package>`);
+        const tocLinks = files.map((f, i) => `<li><a href="${f}">${chapters[i].title}</a></li>`).join('');
+        zip.file('OEBPS/toc.xhtml', `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Contents</title><link rel="stylesheet" type="text/css" href="styles.css"/></head>
+<body><h1>Table of Contents</h1><ol>${tocLinks}</ol></body></html>`);
+        const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `${(novel.title || 'novel').replace(/\s+/g, '_')}.epub`;
+        a.click(); URL.revokeObjectURL(url);
+      }
+    }
+    class PDFExporter {
+      async export(novel, chapters, coverUrl) {
+        const content = [];
+        if (coverUrl) content.push({ image: coverUrl, width: 500, alignment: 'center', pageBreak: 'after' });
+        content.push({ text: novel.title || 'Untitled Novel', fontSize: 24, bold: true, alignment: 'center', margin: [0, 50, 0, 20] });
+        content.push({ text: 'Generated by NovelAI', fontSize: 12, alignment: 'center', color: '#666', pageBreak: 'after' });
+        chapters.forEach((c, i) => {
+          content.push({ text: `Chapter ${i + 1}: ${c.title}`, fontSize: 18, bold: true, margin: [0, 20, 0, 10], pageBreak: i > 0 ? 'before' : 'after' });
+          c.content.split('\n\n').forEach(p => { if (p.trim()) content.push({ text: p.trim(), margin: [0, 0, 0, 10] }); });
+        });
+        pdfMake.createPdf({
+          pageSize: 'A4', pageMargins: [40, 60, 40, 60],
+          footer: (cp, pc) => ({ text: `Page ${cp} of ${pc}`, alignment: 'center', fontSize: 9, color: '#999' }),
+          content
+        }).download(`${(novel.title || 'novel').replace(/\s+/g, '_')}.pdf`);
+      }
+    }
+
+    class App {
+      constructor() {
+        this.ai = new AIClient();
+        this.storage = new Storage();
+        this.writer = new NovelWriter(this.ai, this.storage);
+        this.epubExporter = new EPUBExporter();
+        this.pdfExporter = new PDFExporter();
+        this.currentNovel = null;
+        this.coverFile = null;
+        this.init();
+      }
+      async init() {
+        await this.storage.init();
+        this.bindModeSwitch();
+        this.bindModelSelect();
+        this.bindProviderSwitch();
+        this.bindSettings();
+        this.bindCreateNovel();
+        this.bindGenerateOutline();
+        this.bindWriteAll();
+        this.bindCoverUpload();
+        this.bindExport();
+        this.updateModeBadge();
+        this.populateModelSelect();
+        this.loadNovels();
+      }
+      showSection(section) {
+        document.getElementById('section-home').classList.add('hidden');
+        document.getElementById('section-create').classList.add('hidden');
+        document.getElementById('section-writer').classList.add('hidden');
+        document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+        event.target.classList.add('active');
+        document.getElementById(`section-${section}`).classList.remove('hidden');
+      }
+      loadNovels() {
+        this.storage.getNovels().then(novels => {
+          const c = document.getElementById('novels-list');
+          c.innerHTML = novels.map(n => `
+            <div class="novel-item" onclick="app.openNovel(${n.id})">
+              <div class="novel-title">${n.title}</div>
+              <div class="novel-meta">${n.genre} • ${n.tone} • ${n.mode}</div>
+            </div>
+          `).join('');
+        });
+      }
+      async openNovel(id) {
+        const novel = await this.storage.getNovel(id);
+        this.currentNovel = novel;
+        this.currentNovel.chapters = await this.storage.getChapters(id);
+        this.currentNovel.outline = this.currentNovel.chapters;
+        document.getElementById('novel-title').value = novel.title || '';
+        document.getElementById('genre').value = novel.genre || '';
+        document.getElementById('tone').value = novel.tone || '';
+        document.getElementById('premise').value = novel.premise || '';
+        document.getElementById('target-words').value = novel.target_words || 80000;
+        document.getElementById('words-per-chapter').value = novel.words_per_chapter || 3000;
+        if (novel.cover_url) {
+          document.getElementById('cover-preview').src = novel.cover_url;
+          document.getElementById('cover-preview').style.display = 'block';
+        }
+        document.getElementById('setup-view').classList.remove('hidden');
+        document.getElementById('writer-view').classList.add('hidden');
+        this.renderSetup();
+      }
+      bindModeSwitch() {
+        const m = document.getElementById('model-mode');
+        const sm = document.getElementById('settings-mode');
+        m.addEventListener('change', (e) => { this.ai.setMode(e.target.value); this.populateModelSelect(); this.updateModeBadge(); });
+        sm.addEventListener('change', (e) => { this.ai.setMode(e.target.value); document.getElementById('model-mode').value = e.target.value; this.populateModelSelect(); this.updateModeBadge(); });
+      }
+      bindModelSelect() {
+        document.getElementById('model-select').addEventListener('change', (e) => { this.ai.model = e.target.value; this.updateModeBadge(); });
+      }
+      bindProviderSwitch() {
+        document.getElementById('provider').addEventListener('change', (e) => {
+          this.ai.provider = e.target.value;
+          document.getElementById('settings-provider').value = e.target.value;
+          this.populateModelSelect();
+        });
+      }
+      bindSettings() {
+        document.getElementById('save-settings').addEventListener('click', () => {
+          this.ai.setProvider(
+            document.getElementById('settings-provider').value,
+            document.getElementById('settings-api-key').value,
+            document.getElementById('settings-model').value
+          );
+          this.ai.setMode(document.getElementById('settings-mode').value);
+          document.getElementById('provider').value = document.getElementById('settings-provider').value;
+          document.getElementById('model-mode').value = document.getElementById('settings-mode').value;
+          document.getElementById('model-select').value = document.getElementById('settings-model').value;
+          this.populateModelSelect();
+          this.updateModeBadge();
+          alert('Settings saved');
+        });
+      }
+      populateModelSelect() {
+        const sel = document.getElementById('model-select');
+        const mode = this.ai.resolveMode();
+        const models = this.ai.getModelsForMode(mode);
+        sel.innerHTML = models.map(m => `<option value="${m.id}" ${m.id === this.ai.model ? 'selected' : ''}>${m.name}</option>`).join('');
+        if (models.length && !this.ai.model) this.ai.model = models[0].id;
+      }
+      updateModeBadge() {
+        const b = document.getElementById('mode-badge');
+        const mode = this.ai.resolveMode();
+        b.textContent = mode.charAt(0).toUpperCase() + mode.slice(1);
+        b.className = `mode-badge ${mode}`;
+      }
+      bindCoverUpload() {
+        document.getElementById('cover-upload').addEventListener('change', (e) => {
+          const f = e.target.files[0];
+          if (!f || !f.type.startsWith('image/')) return;
+          this.coverFile = f;
+          const r = new FileReader();
+          r.onload = (ev) => {
+            const p = document.getElementById('cover-preview');
+            p.src = ev.target.result; p.style.display = 'block';
+          };
+          r.readAsDataURL(f);
+        });
+      }
+      bindCreateNovel() {
+        document.getElementById('create-novel').addEventListener('click', async () => {
+          const novel = {
+            title: document.getElementById('novel-title').value || 'Untitled Novel',
+            genre: document.getElementById('genre').value,
+            tone: document.getElementById('tone').value,
+            premise: document.getElementById('premise').value,
+            targetWords: parseInt(document.getElementById('target-words').value) || 80000,
+            wordsPerChapter: parseInt(document.getElementById('words-per-chapter').value) || 3000,
+            mode: this.ai.resolveMode(),
+            cover_url: null,
+            outline: [],
+            chapters: []
+          };
+          if (!novel.premise.trim()) { alert('Enter a premise.'); return; }
+          const saved = await this.storage.saveNovel(novel);
+          if (this.coverFile) {
+            const reader = new FileReader();
+            reader.onload = async (ev) => {
+              saved.cover_url = ev.target.result;
+              await this.storage.saveNovel(saved);
+              document.getElementById('cover-preview').src = saved.cover_url;
+            };
+            reader.readAsDataURL(this.coverFile);
+          }
+          this.currentNovel = saved;
+          document.getElementById('setup-view').classList.remove('hidden');
+          document.getElementById('writer-view').classList.add('hidden');
+          this.renderSetup();
+        });
+      }
+      bindGenerateOutline() {
+        document.getElementById('gen-outline').addEventListener('click', async () => {
+          if (!this.currentNovel) return;
+          const btn = document.getElementById('gen-outline');
+          btn.textContent = 'Generating...'; btn.disabled = true;
+          try {
+            const outline = await this.writer.generateOutline(
+              this.currentNovel.genre, this.currentNovel.tone, this.currentNovel.premise,
+              this.currentNovel.targetWords, this.currentNovel.mode
+            );
+            const per = Math.floor(this.currentNovel.targetWords / outline.length);
+            outline.forEach(c => c.target_word_count = per);
+            this.currentNovel.outline = outline;
+            this.currentNovel.chapters = outline.map(c => ({ ...c, content: '', wordCount: 0 }));
+            await this.storage.saveNovel(this.currentNovel);
+            this.renderOutline(outline);
+            this.renderChapters(this.currentNovel.chapters);
+            document.getElementById('outline-progress').textContent = `${outline.length} chapters`;
+            document.getElementById('outline-mode').textContent = `Mode: ${this.currentNovel.mode}`;
+            document.getElementById('setup-view').classList.add('hidden');
+            document.getElementById('writer-view').classList.remove('hidden');
+          } catch (err) { alert('Outline error: ' + err.message); }
+          finally { btn.textContent = 'Generate Outline'; btn.disabled = false; }
+        });
+      }
+      bindWriteAll() {
+        document.getElementById('write-all').addEventListener('click', async () => {
+          if (!this.currentNovel || !this.currentNovel.outline.length) return;
+          const btn = document.getElementById('write-all');
+          btn.textContent = 'Writing novel...'; btn.disabled = true;
+          try {
+            const chapters = await this.writer.writeNovel(
+              this.currentNovel, this.currentNovel.mode,
+              async (written, cur, total) => {
+                document.getElementById('write-status').textContent = `Chapter ${cur} of ${total}`;
+                this.currentNovel.chapters[cur - 1] = written;
+                this.renderChapters(this.currentNovel.chapters);
+                await this.storage.saveChapter(this.currentNovel.id, cur - 1, written);
+              }
+            );
+            this.currentNovel.chapters = chapters;
+            this.renderChapters(chapters);
+            await this.storage.saveNovel(this.currentNovel);
+          } catch (err) { alert('Write error: ' + err.message); }
+          finally { btn.textContent = 'Write Full Novel'; btn.disabled = false; document.getElementById('write-status').textContent = ''; }
+        });
+      }
+      bindExport() {
+        document.getElementById('export-epub').addEventListener('click', async () => {
+          if (!this.currentNovel || !this.currentNovel.chapters.length) return;
+          await this.epubExporter.export(this.currentNovel, this.currentNovel.chapters, this.currentNovel.cover_url);
+        });
+        document.getElementById('export-pdf').addEventListener('click', async () => {
+          if (!this.currentNovel || !this.currentNovel.chapters.length) return;
+          await this.pdfExporter.export(this.currentNovel, this.currentNovel.chapters, this.currentNovel.cover_url);
+        });
+      }
+      renderSetup() {
+        const s = document.getElementById('setup-summary');
+        s.textContent = `${this.currentNovel.title} — ${this.currentNovel.genre}, ${this.currentNovel.tone}. Target: ${this.currentNovel.targetWords} words. Mode: ${this.currentNovel.mode}.`;
+      }
+      renderOutline(outline) {
+        const c = document.getElementById('outline-list');
+        c.innerHTML = outline.map((c, i) => `
+          <div class="outline-item">
+            <h4>Chapter ${i + 1}: ${c.title}</h4>
+            <p>${c.summary}</p>
+            <span class="chapter-target">Target: ${c.target_word_count} words</span>
+          </div>
+        `).join('');
+      }
+      renderChapters(chapters) {
+        const container = document.getElementById('chapters-view');
+        const total = chapters.reduce((sum, c) => sum + (c.wordCount || 0), 0);
+        const target = this.currentNovel?.targetWords || 0;
+        const pct = target ? Math.min(100, (total / target) * 100) : 0;
+        let html = `
+          <div class="novel-progress">
+            <div class="progress-label">Novel Progress</div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+            <div class="progress-text">${total.toLocaleString()} / ${target.toLocaleString()} words</div>
+          </div>
+        `;
+        html += chapters.map((c, i) => {
+          const cpct = c.target_word_count ? Math.min(100, (c.wordCount / c.target_word_count) * 100) : 0;
+          return `
+            <div class="chapter-card">
+              <div class="chapter-header">
+                <div class="chapter-title">Chapter ${i + 1}: ${c.title}</div>
+                <div class="chapter-meta">${c.wordCount} words • ${c.mode} mode</div>
+              </div>
+              <div class="chapter-progress">
+                <div class="progress-bar small"><div class="progress-fill" style="width:${cpct}%"></div></div>
+                <span class="progress-text">${c.wordCount} / ${c.target_word_count} words</span>
+              </div>
+              <div class="chapter-content" id="chapter-content-${i}">${c.content || '<em>Not written yet</em>'}</div>
+              <div class="chapter-actions">
+                <button class="btn btn-secondary btn-sm" onclick="app.editChapter(${i})">Edit</button>
+                <button class="btn ${c.content ? 'btn-secondary' : 'btn-primary'} btn-sm" onclick="app.streamChapter(${i})">
+                  ${c.content ? 'Continue Writing' : 'Write Chapter'}
+                </button>
+              </div>
+              <div class="chapter-editor" id="chapter-editor-${i}" style="display:none;">
+                <textarea id="edit-textarea-${i}" rows="10">${c.content || ''}</textarea>
+                <div style="margin-top:0.5rem;">
+                  <button class="btn btn-primary btn-sm" onclick="app.saveChapter(${i})">Save</button>
+                  <button class="btn btn-secondary btn-sm" onclick="app.cancelEdit(${i})">Cancel</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+        container.innerHTML = html;
+      }
+      editChapter(i) {
+        document.getElementById(`chapter-editor-${i}`).style.display = 'block';
+        document.getElementById(`chapter-content-${i}`).style.display = 'none';
+      }
+      cancelEdit(i) {
+        document.getElementById(`chapter-editor-${i}`).style.display = 'none';
+        document.getElementById(`chapter-content-${i}`).style.display = 'block';
+      }
+      async saveChapter(i) {
+        const t = document.getElementById(`edit-textarea-${i}`);
+        const c = this.currentNovel.chapters[i];
+        c.content = t.value;
+        c.wordCount = this.writer.countWords(c.content);
+        c.updatedAt = Date.now();
+        await this.storage.saveChapter(this.currentNovel.id, i, c);
+        this.renderChapters(this.currentNovel.chapters);
+        this.cancelEdit(i);
+      }
+      async streamChapter(i) {
+        const ch = this.currentNovel.outline[i];
+        const prev = this.currentNovel.chapters.slice(0, i);
+        const div = document.getElementById(`chapter-content-${i}`);
+        div.textContent = ''; div.style.display = 'block';
+        document.getElementById(`chapter-editor-${i}`).style.display = 'none';
+        let full = '';
+        const written = await this.writer.generateChapter(
+          ch, prev, this.currentNovel.premise, this.currentNovel.mode,
+          (token, acc) => { full = acc; div.textContent = acc; div.scrollTop = div.scrollHeight; }
+        );
+        this.currentNovel.chapters[i] = written;
+        await this.storage.saveChapter(this.currentNovel.id, i, written);
+        this.renderChapters(this.currentNovel.chapters);
+        await this.storage.saveNovel(this.currentNovel);
+      }
+    }
+
+    const app = new App();
+  </script>
+</body>
+</html>
