@@ -118,6 +118,8 @@
         </select>
         <label>Model</label>
         <select id="model-select"></select>
+        <label>OpenRouter API Key</label>
+        <input type="password" id="api-key" placeholder="sk-or-...">
         <label>Book Cover (optional)</label>
         <input type="file" id="cover-upload" accept="image/*">
         <img id="cover-preview" src="" style="display:none; margin-top:0.5rem; max-width:150px; border-radius:8px; border:1px solid #334155;">
@@ -194,34 +196,6 @@
       </div>
     </section>
 
-    <div class="card">
-      <h3>AI Settings</h3>
-      <div class="grid-2">
-        <div>
-          <label>Provider</label>
-          <select id="settings-provider">
-            <option value="openrouter">OpenRouter</option>
-            <option value="lmstudio">LM Studio (Local)</option>
-          </select>
-        </div>
-        <div>
-          <label>Mode</label>
-          <select id="settings-mode">
-            <option value="auto">Auto</option>
-            <option value="standard">Standard</option>
-            <option value="uncensored">Uncensored</option>
-          </select>
-        </div>
-      </div>
-      <label>Model</label>
-      <input type="text" id="settings-model" placeholder="e.g. meta-llama/llama-3.1-8b-instruct:free">
-      <label>API Key</label>
-      <input type="password" id="settings-api-key" placeholder="sk-or-...">
-      <button class="btn btn-primary" id="save-settings">Save Settings</button>
-      <p style="font-size:0.8rem; color:var(--muted); margin-top:0.5rem;">
-        Everything saves to this browser. Export EPUB/PDF to back up your work.
-      </p>
-    </div>
   </div>
 
   <script>
@@ -639,14 +613,11 @@ Write the full chapter now. Aim for approximately the target word count. Write i
       bindSettings() {
         document.getElementById('save-settings').addEventListener('click', () => {
           this.ai.setProvider(
-            document.getElementById('settings-provider').value,
-            document.getElementById('settings-api-key').value,
-            document.getElementById('settings-model').value
+            document.getElementById('provider').value,
+            document.getElementById('api-key').value,
+            document.getElementById('model-select').value
           );
-          this.ai.setMode(document.getElementById('settings-mode').value);
-          document.getElementById('provider').value = document.getElementById('settings-provider').value;
-          document.getElementById('model-mode').value = document.getElementById('settings-mode').value;
-          document.getElementById('model-select').value = document.getElementById('settings-model').value;
+          this.ai.setMode(document.getElementById('model-mode').value);
           this.populateModelSelect();
           this.updateModeBadge();
           alert('Settings saved');
