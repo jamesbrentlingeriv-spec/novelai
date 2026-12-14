@@ -383,7 +383,8 @@
       async getNovels() {
         const tx = this.db.transaction('novels', 'readonly');
         const all = await tx.objectStore('novels').getAll();
-        return all.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+        const arr = Array.isArray(all) ? all : Array.from(all || []);
+        return arr.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
       }
       async getNovel(id) {
         const tx = this.db.transaction('novels', 'readonly');
@@ -412,7 +413,8 @@
         const store = tx.objectStore('chapters');
         const idx = store.index('novelId');
         const all = await idx.getAll(IDBKeyRange.only(novelId));
-        return all.sort((a, b) => a.chapterIndex - b.chapterIndex);
+        const arr = Array.isArray(all) ? all : Array.from(all || []);
+        return arr.sort((a, b) => a.chapterIndex - b.chapterIndex);
       }
     }
 
