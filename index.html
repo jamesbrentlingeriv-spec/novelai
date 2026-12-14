@@ -118,8 +118,6 @@
         </select>
         <label>Model</label>
         <select id="model-select"></select>
-        <label>OpenRouter API Key</label>
-        <input type="password" id="api-key" placeholder="sk-or-...">
         <label>Book Cover (optional)</label>
         <input type="file" id="cover-upload" accept="image/*">
         <img id="cover-preview" src="" style="display:none; margin-top:0.5rem; max-width:150px; border-radius:8px; border:1px solid #334155;">
@@ -862,6 +860,7 @@ Write the full chapter now. Aim for approximately the target word count. Write i
     }
 
     const app = new App();
+    window.app = app;
   </script>
 </body>
 </html>
