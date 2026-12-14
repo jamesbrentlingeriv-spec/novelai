@@ -609,7 +609,8 @@ Write the full chapter now. Aim for approximately the target word count. Write i
         });
       }
       bindSettings() {
-        document.getElementById('save-settings').addEventListener('click', () => {
+        const btn = document.getElementById('save-settings');
+        if (btn) btn.addEventListener('click', () => {
           this.ai.setProvider(
             document.getElementById('provider').value,
             document.getElementById('api-key').value,
